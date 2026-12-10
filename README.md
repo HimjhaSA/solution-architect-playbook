@@ -85,7 +85,16 @@ flowchart LR
 | **CDC streaming (Kafka + Debezium)** | Real-time replication and integration across databases | Operational overhead and ordering design | [`iac/kafka-debezium-cdc`](iac/kafka-debezium-cdc) |
 | **Multi-cloud** | Residency, resilience or best-of-breed needs | Identity, networking and tooling sprawl | HLD decisions D1 to D5 |
 
-## 4. How I record decisions
+## 4. Case studies
+
+Delivered for multiple clients and running in production. Client names and figures are withheld.
+
+| Case study | What it shows |
+|---|---|
+| [AWS to Azure migration architecture](case-studies/aws-to-azure-migration.md) | Landing zone, coexistence connectivity, replication, wave-based cut-over and rollback |
+| [BOQ / BOM delivery](case-studies/boq-bom-delivery.md) | Capacity model to BOQ to BOM, with HA, DR and growth made explicit |
+
+## 5. How I record decisions
 
 Every significant choice gets a short decision record in the HLD, so the reasoning survives the project.
 
@@ -98,7 +107,7 @@ Trade-offs:    Possible loss up to RPO on failover; no write latency penalty
 Revisit when:  Latency drops below 5 ms or RPO tightens to near zero
 ```
 
-## 5. Non-functional checklist
+## 6. Non-functional checklist
 
 - [ ] Availability target and failure domains defined per tier
 - [ ] RPO/RTO set per workload and proven by test
@@ -108,7 +117,7 @@ Revisit when:  Latency drops below 5 ms or RPO tightens to near zero
 - [ ] Everything reproducible from code (Terraform, Ansible, Kubernetes manifests)
 - [ ] Runbooks written and DR tested
 
-## 6. Repository map
+## 7. Repository map
 
 ```text
 .
@@ -116,6 +125,9 @@ Revisit when:  Latency drops below 5 ms or RPO tightens to near zero
 │   ├── HLD-template.md
 │   ├── LLD-template.md
 │   └── BOQ-BOM-template.md
+├── case-studies/
+│   ├── aws-to-azure-migration.md
+│   └── boq-bom-delivery.md
 ├── guides/
 │   ├── dc-dr-design.md
 │   └── pitr-design.md
