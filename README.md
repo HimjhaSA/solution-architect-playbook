@@ -1,136 +1,128 @@
-# Cloud Reference Architectures
+<div align="center">
 
-Vendor-neutral reference designs for private, public, on-prem and multi-cloud platforms. Each pattern lists when to use it, the trade-offs, and what to define in the HLD/LLD. These are generic patterns, with no client data.
+# Solution Architect Playbook
 
-**Author:** Himanshu Jha, Sr. Solution Architect
+**How I take a platform from requirement to production go-live: HLD, LLD, sizing, HA/DR, automation and validation.**
 
-## Patterns
+Sovereign cloud · Private cloud · Public cloud · On-prem · Multi-site · Multi-cloud
 
-1. Hub-and-spoke network
-2. 3-tier application
-3. HA multi-site with DC-DR
-4. PITR (point-in-time recovery)
-5. Kafka + Debezium CDC
-6. OpenStack private cloud
-7. Multi-cloud (Azure + AWS + on-prem)
-8. Observability (Grafana)
+*By [Himanshu Jha](https://github.com/HimjhaSA), Sr. Solution Architect. Generic, vendor-neutral material with no client data.*
+
+</div>
 
 ---
 
-## 1. Hub-and-spoke
+## 1. System context
 
-```mermaid
-flowchart LR
-  OnPrem[On-prem DC] <-->|VPN / ExpressRoute| Hub
-  subgraph Hub[Hub VNet / Shared services]
-    FW[Firewall]
-    DNS[DNS]
-    Bastion[Bastion]
-  end
-  Hub --- S1[Spoke: Prod]
-  Hub --- S2[Spoke: Non-prod]
-  Hub --- S3[Spoke: Data]
-```
-
-**Use when:** several workloads need shared security, DNS and connectivity with isolation between environments.
-**Trade-offs:** the hub is a central point of failure and cost, so deploy it redundantly. Governance is simpler, for example with Azure Network Manager.
-
-## 2. 3-tier application
-
-```mermaid
-flowchart LR
-  U[Users] --> LB[Load balancer]
-  LB --> W[Web tier]
-  W --> A[App tier]
-  A --> D[(DB tier)]
-```
-
-**Use when:** a classic web, app and data split is needed. Keep each tier in its own subnet with security-group rules between tiers.
-
-## 3. HA multi-site with DC-DR
-
-```mermaid
-flowchart LR
-  subgraph DC[Primary DC: active]
-    MLB1[MetalLB] --> K1[K8s cluster A]
-    K1 --> DB1[(Primary DB)]
-  end
-  subgraph DR[DR DC: standby]
-    MLB2[MetalLB] --> K2[K8s cluster B]
-    K2 --> DB2[(Replica DB)]
-  end
-  DB1 -- async replication --> DB2
-  GSLB[GSLB / DNS failover] --> MLB1
-  GSLB -.failover.-> MLB2
-```
-
-**Define before building:** RPO and RTO per workload, failover trigger (manual or automatic), failback procedure, and the DR test cadence.
-
-## 4. PITR
-
-```mermaid
-flowchart LR
-  DB[(Database)] -->|WAL / binlog stream| Archive[(Archive storage)]
-  DB -->|periodic base backup| Archive
-  Archive --> Restore[Restore to timestamp T]
-```
-
-Base backups are combined with continuous log archiving to restore to any moment. Test restores regularly, since a backup that was never restored isn't proven.
-
-## 5. Kafka + Debezium CDC
-
-```mermaid
-flowchart LR
-  DB1[(Source DB 1)] --> C[Debezium connectors]
-  DB2[(Source DB 2)] --> C
-  C --> K{{Kafka}}
-  K --> S1[Sink: replica DB]
-  K --> S2[Sink: analytics]
-  K --> S3[Sink: search / cache]
-```
-
-**Design notes:** topic per table, schema registry, idempotent sinks, monitoring consumer lag, and a snapshot and re-sync strategy.
-
-## 6. OpenStack private cloud
+The typical estate I design: a primary site and a DR site, a private cloud and Kubernetes platform at each, data streaming between them, and public cloud connected for burst, SaaS and backup.
 
 ```mermaid
 flowchart TB
-  Horizon[Horizon / API] --> Nova[Nova: compute]
-  Horizon --> Neutron[Neutron: network]
-  Horizon --> Cinder[Cinder: block]
-  Horizon --> Glance[Glance: images]
-  Keystone[Keystone: identity] --- Horizon
-  Cinder --- Ceph[(Ceph)]
-  Glance --- Ceph
+  Users[Users and partners] --> Edge[Global edge: DNS / GSLB / WAF]
+
+  subgraph P[Primary site: active]
+    direction TB
+    PLB[MetalLB / load balancers] --> PK[Kubernetes platform]
+    PK --> PD[(Databases)]
+    PO[OpenStack private cloud] --- PK
+    PC[(Ceph storage)] --- PO
+  end
+
+  subgraph D[DR site: standby]
+    direction TB
+    DLB[MetalLB / load balancers] --> DK[Kubernetes platform]
+    DK --> DD[(Replica databases)]
+    DO[OpenStack private cloud] --- DK
+  end
+
+  subgraph C[Public cloud]
+    AZ[Azure: AKS, hub-spoke, DevOps]
+    AW[AWS]
+  end
+
+  Edge --> PLB
+  Edge -.failover.-> DLB
+  PD -- CDC: Debezium + Kafka --> DD
+  PD -- PITR archive --> Arch[(Immutable backup)]
+  P <-->|VPN / private link| C
+  Obs[Grafana + metrics + logs + alerts] --- P
+  Obs --- D
+  Obs --- C
 ```
 
-Deployed with Kolla-Ansible and provisioned with Terraform. Covers custom images and multi-tenant isolation.
-
-## 7. Multi-cloud
+## 2. Engagement lifecycle
 
 ```mermaid
 flowchart LR
-  Users --> Edge[Global edge / DNS]
-  Edge --> Azure[Azure region]
-  Edge --> AWS[AWS region]
-  Edge --> OnPrem[On-prem / sovereign]
-  Azure <--> AWS
-  Azure <--> OnPrem
+  A[Discover] --> B[HLD]
+  B --> C[LLD]
+  C --> D[Size: BOQ / BOM]
+  D --> E[PoC]
+  E --> F[Build and automate]
+  F --> G[Validate: HA, DR, PITR]
+  G --> H[Go-live and handover]
 ```
 
-Key decisions: workload placement (data residency, sovereignty, cost), identity federation, network interconnect, and a single IaC and observability plane.
+| Phase | Output | Where in this repo |
+|---|---|---|
+| Discover | Requirements, constraints, RPO/RTO, success criteria | [HLD template](templates/HLD-template.md) |
+| HLD | Architecture, key decisions, NFR design | [HLD template](templates/HLD-template.md) |
+| LLD | VLANs, IP plan, node specs, runbooks, test plan | [LLD template](templates/LLD-template.md) |
+| Size | Capacity model, BOQ, BOM | [BOQ/BOM template](templates/BOQ-BOM-template.md) |
+| Build | IaC and platform configuration | [`iac/`](iac) |
+| Validate | DR failover and restore-to-time tests | [DC-DR guide](guides/dc-dr-design.md), [PITR guide](guides/pitr-design.md) |
 
-## 8. Observability
+## 3. Architecture patterns
 
-Metrics, logs and alerts flow into **Grafana** (with Zabbix or Prometheus as sources), with SLO dashboards per service and alert routing to the on-call team.
+| Pattern | Use when | Key trade-off | Detail |
+|---|---|---|---|
+| **HA multi-site with DC-DR** | Workloads must survive a site loss | Replication cost and complexity vs RPO/RTO | [DC-DR guide](guides/dc-dr-design.md) |
+| **PITR** | Protect against logical corruption and human error | Storage and restore-test effort vs recoverability | [PITR guide](guides/pitr-design.md) |
+| **Hub-and-spoke network** | Shared security and connectivity across environments | Hub is a shared dependency, so build it redundantly | HLD decision D2 |
+| **3-tier application** | Classic web, app and data separation | Simple and well understood, but scales by tier | LLD network section |
+| **Private cloud on OpenStack** | Sovereignty, multi-tenancy, cost control at scale | You own the operations | [`iac/openstack-terraform-kolla`](iac/openstack-terraform-kolla) |
+| **Bare-metal Kubernetes with MetalLB** | On-prem services need stable VIPs | L2 mode is simple, BGP scales better | [`iac/metallb-ha`](iac/metallb-ha) |
+| **CDC streaming (Kafka + Debezium)** | Real-time replication and integration across databases | Operational overhead and ordering design | [`iac/kafka-debezium-cdc`](iac/kafka-debezium-cdc) |
+| **Multi-cloud** | Residency, resilience or best-of-breed needs | Identity, networking and tooling sprawl | HLD decisions D1 to D5 |
 
----
+## 4. How I record decisions
 
-## Deliverables checklist per engagement
+Every significant choice gets a short decision record in the HLD, so the reasoning survives the project.
 
-- [ ] Requirement discovery and constraints
-- [ ] **HLD**: components, flows, HA/DR, security zones
-- [ ] **LLD**: IPs, VLANs, sizing, configs, runbooks
-- [ ] **BOQ / BOM** and capacity sizing
-- [ ] PoC and acceptance criteria
-- [ ] DR test report and go-live sign-off
+```text
+Decision:      Use asynchronous database replication to the DR site
+Context:       RPO 5 min, inter-site latency 18 ms, writes are latency-sensitive
+Options:       Synchronous / asynchronous / backup-restore only
+Chosen:        Asynchronous, with lag alerting
+Trade-offs:    Possible loss up to RPO on failover; no write latency penalty
+Revisit when:  Latency drops below 5 ms or RPO tightens to near zero
+```
+
+## 5. Non-functional checklist
+
+- [ ] Availability target and failure domains defined per tier
+- [ ] RPO/RTO set per workload and proven by test
+- [ ] Capacity covers N+1 and 12 to 36 months of growth
+- [ ] Security zones, identity, encryption and secrets designed
+- [ ] Observability: dashboards, alerts and SLOs before go-live
+- [ ] Everything reproducible from code (Terraform, Ansible, Kubernetes manifests)
+- [ ] Runbooks written and DR tested
+
+## 6. Repository map
+
+```text
+.
+├── templates/
+│   ├── HLD-template.md
+│   ├── LLD-template.md
+│   └── BOQ-BOM-template.md
+├── guides/
+│   ├── dc-dr-design.md
+│   └── pitr-design.md
+└── iac/
+    ├── openstack-terraform-kolla/   Terraform tenant bootstrap + Kolla-Ansible globals
+    ├── metallb-ha/                  MetalLB L2 pool for bare-metal Kubernetes
+    └── kafka-debezium-cdc/          Docker Compose CDC lab + connector
+```
+
+> The code in `iac/` is sample material. Review and adapt every value (addresses, credentials, versions) before using it anywhere real.
