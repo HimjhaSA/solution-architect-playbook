@@ -93,6 +93,7 @@ Delivered for multiple clients and running in production. Client names and figur
 |---|---|
 | [AWS to Azure migration architecture](case-studies/aws-to-azure-migration.md) | Landing zone, coexistence connectivity, replication, wave-based cut-over and rollback |
 | [BOQ / BOM delivery](case-studies/boq-bom-delivery.md) | Capacity model to BOQ to BOM, with HA, DR and growth made explicit |
+| [Azure hub-and-spoke for Prod and UAT](case-studies/azure-hub-spoke-prod-uat.md) | Hybrid connectivity, WAF entry for internal and external users, central firewall and DNS, SQL MI, management subscription |
 
 ## 5. How I record decisions
 
@@ -127,6 +128,7 @@ Revisit when:  Latency drops below 5 ms or RPO tightens to near zero
 │   └── BOQ-BOM-template.md
 ├── case-studies/
 │   ├── aws-to-azure-migration.md
+│   ├── azure-hub-spoke-prod-uat.md
 │   └── boq-bom-delivery.md
 ├── guides/
 │   ├── dc-dr-design.md
