@@ -1,0 +1,33 @@
+# Local CDC lab: PostgreSQL -> Debezium -> Kafka
+# Usage: docker compose up -d, then register the connector (see connector.json):
+#   curl -X POST -H 'Content-Type: application/json' --data @connector.json http://localhost:8083/connectors
+# Lab only: single broker, no auth. Production needs replicated brokers, TLS/SASL and a schema registry.
+services:
+  zookeeper:
+    image: quay.io/debezium/zookeeper:2.7
+    ports: ["2181:2181"]
+
+  kafka:
+    image: quay.io/debezium/kafka:2.7
+    depends_on: [zookeeper]
+    ports: ["9092:9092"]
+    environment:
+      ZOOKEEPER_CONNECT: zookeeper:2181
+
+  postgres:
+    image: quay.io/debezium/example-postgres:2.7
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+  connect:
+    image: quay.io/debezium/connect:2.7
+    depends_on: [kafka, postgres]
+    ports: ["8083:8083"]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: 1
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
