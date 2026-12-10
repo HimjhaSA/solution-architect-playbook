@@ -1,0 +1,20 @@
+# MetalLB layer-2 load balancing for bare-metal Kubernetes.
+# Prerequisite: MetalLB installed (https://metallb.io/installation/). Apply with: kubectl apply -f metallb-config.yaml
+# Replace the address range with free IPs on your node subnet (see the LLD IP plan).
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: prod-pool
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.10.240-192.168.10.250
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: prod-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - prod-pool
